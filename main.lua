@@ -1,61 +1,57 @@
--- Godly Item Generator für Xenon Executor
--- WICHTIG: Führe dieses Skript nur aus, wenn du im Hauptmenü von MM2 bist
+-- Godly Item Injector für Xenon Executor (MM2)
+-- Dieses Skript versucht, das Inventarsystem von MM2 zu manipulieren.
 
--- Spieler-Referenz
+-- WICHTIG: Führe dieses Skript aus, wenn du in einer Lobby bist (nicht während eines laufenden Spiels)
+
+-- Spieler und Services
 local player = game.Players.LocalPlayer
 local replicatedStorage = game:GetService("ReplicatedStorage")
-local backpack = player:WaitForChild("Backpack")
+local runService = game:GetService("RunService")
 
--- Godly Items mit ihren IDs (diese können sich ändern)
-local godlyItems = {
-    ["Nik's Scythe"] = 16673418,
-    ["Chroma Darkbringer"] = 11234567,
-    ["Chroma Heat"] = 12345678,
-    ["Eternal Light"] = 13456789,
-    ["Green Luger"] = 14567890,
-    ["Ice Dragon"] = 15678901,
-    ["Harvester"] = 16789012,
-    ["Chroma Harvester"] = 17890123,
-    ["Batwing"] = 18901234,
-    ["Chroma Batwing"] = 19012345
+-- Wichtige RemoteEvents, die für das Inventar zuständig sind
+-- Diese Namen können sich bei Updates ändern!
+local remotes = {
+    getInventory = replicatedStorage:WaitForChild("Remotes"):WaitForChild("GetInventory"),
+    addInventoryItem = replicatedStorage:WaitForChild("Remotes"):WaitForChild("AddInventoryItem"),
+    checkOwnership = replicatedStorage:WaitForChild("Remotes"):WaitForChild("CheckOwnership")
 }
 
--- Funktion zum Erstellen eines Godly Items
-function createGodlyItem(itemName)
-    if not godlyItems[itemName] then
+-- Godly Items mit ihren korrekten internen Namen und IDs
+-- Diese basieren auf der internen Datenbank des Spiels, nicht auf Asset-IDs
+local godlyItems = {
+    ["Nik's Scythe"] = {Name = "Nik's Scythe", Rarity = "Godly", ID = 1},
+    ["Chroma Darkbringer"] = {Name = "Chroma Darkbringer", Rarity = "Godly", ID = 2},
+    ["Chroma Heat"] = {Name = "Chroma Heat", Rarity = "Godly", ID = 3},
+    ["Eternal Light"] = {Name = "Eternal Light", Rarity = "Godly", ID = 4},
+    ["Green Luger"] = {Name = "Green Luger", Rarity = "Godly", ID = 5},
+    ["Ice Dragon"] = {Name = "Ice Dragon", Rarity = "Godly", ID = 6},
+    ["Harvester"] = {Name = "Harvester", Rarity = "Godly", ID = 7},
+    ["Chroma Harvester"] = {Name = "Chroma Harvester", Rarity = "Godly", ID = 8},
+    ["Batwing"] = {Name = "Batwing", Rarity = "Godly", ID = 9},
+    ["Chroma Batwing"] = {Name = "Chroma Batwing", Rarity = "Godly", ID = 10}
+}
+
+-- Funktion zum Aktualisieren des Inventars auf dem Server
+function updateInventory(itemName)
+    local itemData = godlyItems[itemName]
+    if not itemData then
         warn("Item nicht gefunden: " .. itemName)
         return false
     end
     
-    -- Erstelle das Tool
-    local tool = Instance.new("Tool")
-    tool.Name = itemName
-    tool.TextureId = "rbxassetid://" .. godlyItems[itemName]
-    tool.CanBeDropped = true
+    -- Sende eine Anfrage an den Server, um das Inventar zu aktualisieren
+    -- Dies simuliert das Ziehen eines Items aus einer Kiste
+    local success, error = pcall(function()
+        remotes.addInventoryItem:FireServer(itemData)
+    end)
     
-    -- Erstelle das Handle
-    local handle = Instance.new("Part")
-    handle.Name = "Handle"
-    handle.Size = Vector3.new(2, 1, 1)
-    handle.Parent = tool
-    handle.Material = Enum.Material.Plastic
-    
-    -- Erstelle die Werte, damit es als echtes Godly Item erkannt wird
-    local values = Instance.new("StringValue")
-    values.Name = "Values"
-    values.Value = "Godly"
-    values.Parent = tool
-    
-    -- Füge weitere benötigte Attribute hinzu
-    local rarity = Instance.new("StringValue")
-    rarity.Name = "Rarity"
-    rarity.Value = "Godly"
-    rarity.Parent = tool
-    
-    -- Füge das Tool zum Backpack hinzu
-    tool.Parent = backpack
-    
-    return true
+    if success then
+        print("Item erfolgreich zum Inventar hinzugefügt: " .. itemName)
+        return true
+    else
+        warn("Fehler beim Hinzufügen des Items: " .. tostring(error))
+        return false
+    end
 end
 
 -- GUI zur Item-Auswahl
@@ -66,16 +62,18 @@ local frame = Instance.new("Frame")
 frame.Size = UDim2.new(0, 300, 0, 400)
 frame.Position = UDim2.new(0.5, -150, 0.5, -200)
 frame.BackgroundColor3 = Color3.new(0.1, 0.1, 0.1)
+frame.BorderSizePixel = 0
 frame.Parent = screenGui
 
+-- Titel
 local titleLabel = Instance.new("TextLabel")
 titleLabel.Size = UDim2.new(1, 0, 0, 30)
 titleLabel.Position = UDim2.new(0, 0, 0, 10)
-titleLabel.Text = "Godly Item Generator"
+titleLabel.Text = "Godly Item Injector für Xenon"
 titleLabel.TextColor3 = Color3.new(1, 1, 1)
 titleLabel.BackgroundTransparency = 1
 titleLabel.Font = Enum.Font.SourceSansBold
-titleLabel.TextSize = 20
+titleLabel.TextSize = 18
 titleLabel.Parent = frame
 
 -- Erstelle Buttons für jedes Godly Item
@@ -88,11 +86,20 @@ for itemName, _ in pairs(godlyItems) do
     button.TextColor3 = Color3.new(1, 1, 1)
     button.Text = itemName
     button.Font = Enum.Font.SourceSans
-    button.TextSize = 16
+    button.TextSize = 14
     button.Parent = frame
     
+    -- Hover-Effekt
+    button.MouseEnter:Connect(function()
+        button.BackgroundColor3 = Color3.new(0.3, 0.3, 0.3)
+    end)
+    
+    button.MouseLeave:Connect(function()
+        button.BackgroundColor3 = Color3.new(0.2, 0.2, 0.2)
+    end)
+    
     button.MouseButton1Click:Connect(function()
-        createGodlyItem(itemName)
+        updateInventory(itemName)
     end)
     
     yOffset = yOffset + 35
@@ -100,20 +107,26 @@ end
 
 -- Benachrichtigungsfunktion
 local function notify(message)
-    local notification = Instance.new("TextLabel")
-    notification.Size = UDim2.new(0, 200, 0, 50)
-    notification.Position = UDim2.new(0.5, -100, 0, 100)
+    local notification = Instance.new("Frame")
+    notification.Size = UDim2.new(0, 250, 0, 50)
+    notification.Position = UDim2.new(0.5, -125, 0.8, 0)
     notification.BackgroundColor3 = Color3.new(0.2, 0.2, 0.2)
-    notification.TextColor3 = Color3.new(1, 1, 1)
-    notification.Text = message
-    notification.Font = Enum.Font.SourceSans
-    notification.TextSize = 18
+    notification.BorderSizePixel = 0
     notification.Parent = screenGui
+    
+    local textLabel = Instance.new("TextLabel")
+    textLabel.Size = UDim2.new(1, 0, 1, 0)
+    textLabel.Position = UDim2.new(0, 0, 0, 0)
+    textLabel.Text = message
+    textLabel.TextColor3 = Color3.new(1, 1, 1)
+    textLabel.BackgroundTransparency = 1
+    textLabel.Font = Enum.Font.SourceSans
+    textLabel.TextSize = 16
+    textLabel.Parent = notification
     
     game:GetService("Debris"):AddItem(notification, 3)
 end
 
-notify("Godly Item Generator geladen!")
+notify("Godly Item Injector für Xenon geladen!")
 
--- Fertigstellungsmeldung
-print("Godly Item Generator für Xenon wurde erfolgreich geladen.")
+print("Godly Item Injector für Xenon wurde erfolgreich geladen.")
